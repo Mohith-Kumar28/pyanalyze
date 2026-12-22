@@ -934,21 +934,24 @@ class BaseNodeVisitor(ast.NodeVisitor):
                 default=False,
                 help="Disable all checks by default",
             )
+            check_names = [code.name for code in cls.error_code_enum]
             parser.add_argument(
                 "-e",
                 "--enable",
-                help="Enable a check",
+                help="Enable a check (see the list of supported checks below)",
                 action="append",
                 default=[],
-                choices=[code.name for code in cls.error_code_enum],
+                choices=check_names,
+                metavar="CHECK",
             )
             parser.add_argument(
                 "-d",
                 "--disable",
-                help="Disable a check",
+                help="Disable a check (see the list of supported checks below)",
                 action="append",
                 default=[],
-                choices=[code.name for code in cls.error_code_enum],
+                choices=check_names,
+                metavar="CHECK",
             )
         return parser
 

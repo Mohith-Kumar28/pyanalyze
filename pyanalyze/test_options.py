@@ -68,3 +68,12 @@ def test_is_error_code_enabled() -> None:
     assert options.is_error_code_enabled(code) is not default
     assert options.is_error_code_enabled(code) is not default
     assert options.for_module(("capybara",)).is_error_code_enabled(code) is default
+
+
+def test_help_lists_checks_once() -> None:
+    from .name_check_visitor import NameCheckVisitor
+
+    help_text = NameCheckVisitor._get_argument_parser().format_help()
+    # The supported checks are documented in the epilog; -e/--enable and
+    # -d/--disable should not repeat the whole list in their own help.
+    assert help_text.count("implicit_any") == 1
