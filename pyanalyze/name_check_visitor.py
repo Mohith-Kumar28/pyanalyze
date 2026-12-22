@@ -1261,6 +1261,27 @@ class NameCheckVisitor(node_visitor.ReplacingNodeVisitor):
         # Only pickle the attributes needed to get error reporting working
         return self.__class__, (self.filename, self.contents, self.tree, self.settings)
 
+    def _node_for_failed_import(self, exc: BaseException) -> Optional[ast.AST]:
+        """Return a node for the line that raised while importing this file.
+
+        Attributing the failure to the first statement of the file would put it
+        on a line the user did not write, and would stop an ignore comment on
+        the offending line from applying.
+
+        """
+        lineno = None
+        abspath = os.path.abspath(self.filename)
+        tb = exc.__traceback__
+        while tb is not None:
+            if os.path.abspath(tb.tb_frame.f_code.co_filename) == abspath:
+                lineno = tb.tb_lineno
+            tb = tb.tb_next
+        if lineno is not None:
+            return node_visitor._FakeNode(lineno, 0)
+        if self.tree is not None and self.tree.body:
+            return self.tree.body[0]
+        return None
+
     def _load_module(self) -> tuple[Optional[types.ModuleType], bool]:
         """Sets the module_path and module for this file."""
         if not self.filename:
@@ -1273,12 +1294,8 @@ class NameCheckVisitor(node_visitor.ReplacingNodeVisitor):
             except KeyboardInterrupt:
                 raise
             except BaseException as e:
-                if self.tree is not None and self.tree.body:
-                    node = self.tree.body[0]
-                else:
-                    node = None
                 self.show_error(
-                    node,
+                    self._node_for_failed_import(e),
                     f"Failed to execute code due to {e!r}",
                     error_code=ErrorCode.import_failed,
                 )
@@ -1298,12 +1315,8 @@ class NameCheckVisitor(node_visitor.ReplacingNodeVisitor):
             # don't re-raise the error, just proceed without a module object
             # this can happen with scripts that aren't intended to be imported
             if not self.has_file_level_ignore():
-                if self.tree is not None and self.tree.body:
-                    node = self.tree.body[0]
-                else:
-                    node = None
                 failure = self.show_error(
-                    node,
+                    self._node_for_failed_import(e),
                     f"Failed to import {self.filename} due to {e!r}",
                     error_code=ErrorCode.import_failed,
                 )
